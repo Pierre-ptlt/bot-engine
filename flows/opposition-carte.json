@@ -1,0 +1,42 @@
+{
+  "id": "opposition-carte",
+  "start": "accueil",
+  "steps": {
+    "accueil": {
+      "type": "message",
+      "text": "Bonjour, que puis-je faire pour vous ?",
+      "next": "demande"
+    },
+    "demande": {
+      "type": "question",
+      "saveAs": "demande",
+      "detectIntent": true,
+      "next": "est-perte"
+    },
+    "est-perte": {
+      "type": "condition",
+      "variable": "intent",
+      "equals": "perte_carte",
+      "then": "cartes",
+      "else": "transfert"
+    },
+    "cartes": {
+      "type": "webservice",
+      "url": "http://localhost:4002/customers/{{customerId}}/cards",
+      "next": "confirmation"
+    },
+    "confirmation": {
+      "type": "message",
+      "text": "Votre carte {{carte.last4}} est bloquée.",
+      "next": "fin"
+    },
+    "fin": {
+      "type": "end",
+      "text": "Merci, bonne journée."
+    },
+    "transfert": {
+      "type": "end",
+      "text": "Je vous transfère à un conseiller."
+    }
+  }
+}

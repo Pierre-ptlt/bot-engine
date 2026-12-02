@@ -1,0 +1,32 @@
+{
+  "id": "boucle",
+  "start": "accueil",
+  "steps": {
+    "accueil": {
+      "type": "message",
+      "text": "Bonjour, quel est votre numéro client ?",
+      "next": "numero"
+    },
+    "numero": {
+      "type": "question",
+      "saveAs": "numero",
+      "next": "numero-connu"
+    },
+    "numero-connu": {
+      "type": "condition",
+      "variable": "numero",
+      "equals": "C001",
+      "then": "bienvenue",
+      "else": "numero-inconnu"
+    },
+    "numero-inconnu": {
+      "type": "message",
+      "text": "Numéro inconnu, merci de réessayer.",
+      "next": "numero-connu"
+    },
+    "bienvenue": {
+      "type": "end",
+      "text": "Merci, vous êtes identifié."
+    }
+  }
+}
