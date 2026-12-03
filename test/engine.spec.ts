@@ -3,6 +3,13 @@ import { EngineService, TECHNICAL_ERROR_MESSAGE } from '../src/engine/engine.ser
 import { SessionStore } from '../src/engine/session.store';
 import { FlowLoader } from '../src/flow/flow.loader';
 import { Flow } from '../src/flow/flow.types';
+import { ConditionStep } from '../src/steps/handlers/condition.step';
+import { EndStep } from '../src/steps/handlers/end.step';
+import { MessageStep } from '../src/steps/handlers/message.step';
+import { QuestionStep } from '../src/steps/handlers/question.step';
+import { WebserviceStep } from '../src/steps/handlers/webservice.step';
+import { StepContext, StepHandler, StepResult, goTo, requireString } from '../src/steps/step-handler';
+import { StepRegistry } from '../src/steps/step-registry';
 import { join } from 'path';
 
 process.env.FLOWS_DIR = join(__dirname, '..', 'flows');
@@ -13,10 +20,19 @@ class FakeLlm extends LlmClient {
   }
 }
 
+function defaultHandlers(): StepHandler[] {
+  return [new MessageStep(), new QuestionStep(new FakeLlm()), new ConditionStep(), new WebserviceStep(), new EndStep()];
+}
+
 function buildEngine(...flows: Flow[]) {
-  const loader = new FlowLoader();
+  return buildEngineWith(defaultHandlers(), ...flows);
+}
+
+function buildEngineWith(handlers: StepHandler[], ...flows: Flow[]) {
+  const registry = new StepRegistry(handlers);
+  const loader = new FlowLoader(registry);
   flows.forEach((f) => loader.register(f));
-  return new EngineService(loader, new SessionStore(), new FakeLlm());
+  return new EngineService(loader, new SessionStore(), registry);
 }
 
 describe('EngineService', () => {
@@ -58,6 +74,52 @@ describe('EngineService', () => {
     await engine.handleMessage(session.id, 'autre chose');
 
     await expect(engine.handleMessage(session.id, 'encore')).rejects.toThrow();
+  });
+
+  describe('types d’étapes extensibles', () => {
+    // Un nouveau type d'étape, défini uniquement dans le test : le moteur n'est pas modifié.
+    class UppercaseStep implements StepHandler {
+      readonly type = 'uppercase';
+      validate(step: any, stepId: string) {
+        requireString(step, 'variable', stepId);
+        requireString(step, 'next', stepId);
+      }
+      async execute(step: any, ctx: StepContext): Promise<StepResult> {
+        ctx.variables[step.variable] = String(ctx.variables[step.variable]).toUpperCase();
+        return goTo(step.next);
+      }
+    }
+
+    it('exécute un type d’étape ajouté sans modifier le moteur', async () => {
+      const engine = buildEngineWith([...defaultHandlers(), new UppercaseStep()], {
+        id: 'cri',
+        start: 'crier',
+        steps: {
+          crier: { type: 'uppercase', variable: 'nom', next: 'fin' },
+          fin: { type: 'end', text: 'BONJOUR {{nom}}' },
+        },
+      });
+
+      const { replies } = await engine.startSession('cri', { nom: 'léa' });
+
+      expect(replies).toEqual(['BONJOUR LÉA']);
+    });
+
+    it('refuse au chargement un parcours avec un type d’étape inconnu', () => {
+      expect(() =>
+        buildEngine({ id: 'x', start: 'a', steps: { a: { type: 'inconnu' } } }),
+      ).toThrow('type d\'étape inconnu : "inconnu"');
+    });
+
+    it('refuse au chargement une étape à laquelle il manque un champ obligatoire', () => {
+      expect(() =>
+        buildEngine({ id: 'x', start: 'a', steps: { a: { type: 'message', next: 'b' } } }),
+      ).toThrow('étape "a" (message) : le champ "text" est obligatoire');
+    });
+
+    it('refuse d’enregistrer deux fois le même type d’étape', () => {
+      expect(() => new StepRegistry([new EndStep(), new EndStep()])).toThrow('enregistré deux fois');
+    });
   });
 
   describe('boucle infinie', () => {
