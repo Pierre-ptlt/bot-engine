@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { HttpClient } from '../clients/http.client';
 import { LlmClient } from '../clients/llm.client';
 import { ConditionStep } from './handlers/condition.step';
 import { EndStep } from './handlers/end.step';
@@ -14,6 +15,7 @@ const STEP_HANDLER_CLASSES = [MessageStep, QuestionStep, ConditionStep, Webservi
 @Module({
   providers: [
     LlmClient,
+    HttpClient,
     ...STEP_HANDLER_CLASSES,
     // Multi-provider : NestJS instancie chaque classe (avec ses dépendances)
     // puis les regroupe en une liste injectée sous le token STEP_HANDLERS.

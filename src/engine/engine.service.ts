@@ -4,13 +4,13 @@ import { StepConfig } from '../flow/flow.types';
 import { StepContext, StepResult } from '../steps/step-handler';
 import { StepRegistry } from '../steps/step-registry';
 import { renderTemplate } from '../steps/template';
+import { TECHNICAL_ERROR_MESSAGE } from './messages';
 import { Session, SessionStore } from './session.store';
 
 // Garde-fou : nombre maximum d'étapes enchaînées en un seul tour (entre deux
 // réponses de l'utilisateur). Au-delà, on considère que le parcours boucle.
 export const MAX_STEPS_PER_TURN = 100;
-export const TECHNICAL_ERROR_MESSAGE =
-  'Une erreur technique est survenue, merci de réessayer plus tard.';
+export { TECHNICAL_ERROR_MESSAGE };
 
 /**
  * Exécute un parcours étape par étape. Le moteur ne connaît aucun type

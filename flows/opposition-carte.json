@@ -23,16 +23,30 @@
     "cartes": {
       "type": "webservice",
       "url": "http://localhost:4002/customers/{{customerId}}/cards",
-      "next": "confirmation"
+      "timeoutMs": 2000,
+      "retry": {
+        "maxAttempts": 3,
+        "delayMs": 300,
+        "on": ["timeout", "network", "5xx", 429]
+      },
+      "extract": {
+        "carte": "cards[0]"
+      },
+      "next": "confirmation",
+      "onError": "service-indisponible"
     },
     "confirmation": {
       "type": "message",
-      "text": "Votre carte {{carte.last4}} est bloquée.",
+      "text": "Votre carte {{carte.type}} se terminant par {{carte.last4}} est bloquée.",
       "next": "fin"
     },
     "fin": {
       "type": "end",
       "text": "Merci, bonne journée."
+    },
+    "service-indisponible": {
+      "type": "end",
+      "text": "Je ne parviens pas à accéder à vos cartes pour le moment. Je vous transfère à un conseiller."
     },
     "transfert": {
       "type": "end",

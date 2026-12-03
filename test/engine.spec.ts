@@ -1,39 +1,11 @@
-import { LlmClient } from '../src/clients/llm.client';
-import { EngineService, TECHNICAL_ERROR_MESSAGE } from '../src/engine/engine.service';
-import { SessionStore } from '../src/engine/session.store';
+import { TECHNICAL_ERROR_MESSAGE } from '../src/engine/engine.service';
 import { FlowLoader } from '../src/flow/flow.loader';
 import { Flow } from '../src/flow/flow.types';
-import { ConditionStep } from '../src/steps/handlers/condition.step';
 import { EndStep } from '../src/steps/handlers/end.step';
-import { MessageStep } from '../src/steps/handlers/message.step';
-import { QuestionStep } from '../src/steps/handlers/question.step';
-import { WebserviceStep } from '../src/steps/handlers/webservice.step';
 import { StepContext, StepHandler, StepResult, goTo, requireString } from '../src/steps/step-handler';
 import { StepRegistry } from '../src/steps/step-registry';
 import { join } from 'path';
-
-process.env.FLOWS_DIR = join(__dirname, '..', 'flows');
-
-class FakeLlm extends LlmClient {
-  async detectIntent(text: string): Promise<string> {
-    return /perdu/i.test(text) ? 'perte_carte' : 'autre';
-  }
-}
-
-function defaultHandlers(): StepHandler[] {
-  return [new MessageStep(), new QuestionStep(new FakeLlm()), new ConditionStep(), new WebserviceStep(), new EndStep()];
-}
-
-function buildEngine(...flows: Flow[]) {
-  return buildEngineWith(defaultHandlers(), ...flows);
-}
-
-function buildEngineWith(handlers: StepHandler[], ...flows: Flow[]) {
-  const registry = new StepRegistry(handlers);
-  const loader = new FlowLoader(registry);
-  flows.forEach((f) => loader.register(f));
-  return new EngineService(loader, new SessionStore(), registry);
-}
+import { buildEngine, buildEngineWith, defaultHandlers } from './helpers';
 
 describe('EngineService', () => {
   it('affiche les messages jusqu’à la première question', async () => {
