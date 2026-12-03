@@ -1,5 +1,5 @@
 import { LlmClient } from '../src/clients/llm.client';
-import { EngineService } from '../src/engine/engine.service';
+import { EngineService, TECHNICAL_ERROR_MESSAGE } from '../src/engine/engine.service';
 import { SessionStore } from '../src/engine/session.store';
 import { FlowLoader } from '../src/flow/flow.loader';
 import { Flow } from '../src/flow/flow.types';
@@ -58,5 +58,54 @@ describe('EngineService', () => {
     await engine.handleMessage(session.id, 'autre chose');
 
     await expect(engine.handleMessage(session.id, 'encore')).rejects.toThrow();
+  });
+
+  describe('boucle infinie', () => {
+    // Version d'origine de examples/boucle.json : en cas de numéro inconnu, on
+    // revient sur la condition sans reposer la question, donc la condition
+    // donne toujours le même résultat.
+    const boucleSansQuestion: Flow = {
+      id: 'boucle-sans-question',
+      start: 'numero',
+      steps: {
+        numero: { type: 'question', saveAs: 'numero', next: 'numero-connu' },
+        'numero-connu': {
+          type: 'condition',
+          variable: 'numero',
+          equals: 'C001',
+          then: 'bienvenue',
+          else: 'numero-inconnu',
+        },
+        'numero-inconnu': { type: 'message', text: 'Numéro inconnu.', next: 'numero-connu' },
+        bienvenue: { type: 'end', text: 'Bienvenue.' },
+      },
+    };
+
+    it('stoppe un parcours qui boucle sans attendre l’utilisateur et termine la conversation', async () => {
+      const engine = buildEngine(boucleSansQuestion);
+      const { session } = await engine.startSession('boucle-sans-question');
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      const replies = await engine.handleMessage(session.id, '123');
+
+      expect(replies).toEqual([TECHNICAL_ERROR_MESSAGE]);
+      expect(session.history.filter((h) => h.from === 'bot').pop()).toEqual({
+        from: 'bot',
+        text: TECHNICAL_ERROR_MESSAGE,
+      });
+      expect(session.currentStep).toBeNull();
+      expect(session.waitingForAnswer).toBe(false);
+      await expect(engine.handleMessage(session.id, 'encore')).rejects.toThrow();
+    });
+
+    it('examples/boucle.json redemande le numéro tant qu’il est inconnu', async () => {
+      const engine = buildEngine(FlowLoader.readFile(join(__dirname, '..', 'examples', 'boucle.json')));
+      const { session } = await engine.startSession('boucle');
+
+      expect(await engine.handleMessage(session.id, '123')).toEqual(['Numéro inconnu, merci de réessayer.']);
+      expect(session.waitingForAnswer).toBe(true);
+      expect(await engine.handleMessage(session.id, 'C001')).toEqual(['Merci, vous êtes identifié.']);
+      expect(session.currentStep).toBeNull();
+    });
   });
 });

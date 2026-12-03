@@ -4,6 +4,12 @@ import { FlowLoader } from '../flow/flow.loader';
 import { Step } from '../flow/flow.types';
 import { Session, SessionStore } from './session.store';
 
+// Garde-fou : nombre maximum d'étapes enchaînées en un seul tour (entre deux
+// réponses de l'utilisateur). Au-delà, on considère que le parcours boucle.
+export const MAX_STEPS_PER_TURN = 100;
+export const TECHNICAL_ERROR_MESSAGE =
+  'Une erreur technique est survenue, merci de réessayer plus tard.';
+
 @Injectable()
 export class EngineService {
   constructor(
@@ -31,8 +37,21 @@ export class EngineService {
   async run(s: Session, answer?: string): Promise<string[]> {
     const flow = this.flowLoader.get(s.flowId);
     let out: string[] = [];
+    let stepsThisTurn = 0;
 
     while (s.currentStep != null) {
+      if (++stepsThisTurn > MAX_STEPS_PER_TURN) {
+        console.error(
+          `[engine] boucle détectée : ${MAX_STEPS_PER_TURN} étapes sans attendre l'utilisateur ` +
+            `(session ${s.id}, parcours ${s.flowId}, étape ${s.currentStep})`,
+        );
+        // Les messages produits pendant ce tour sont le symptôme de la boucle
+        // (le même texte répété) : on ne les envoie pas à l'utilisateur.
+        out = [TECHNICAL_ERROR_MESSAGE];
+        s.currentStep = null;
+        s.waitingForAnswer = false;
+        break;
+      }
       const step = flow.steps[s.currentStep];
       if (!step) throw new Error('step not found: ' + s.currentStep);
       if (process.env.DEBUG) console.log('[engine]', s.id, s.currentStep, this.label(step));
