@@ -23,6 +23,6 @@ export class ConversationController {
 
   @Get(':id')
   get(@Param('id') id: string) {
-    return this.store.get(id);
+    return this.engine.getSessionView(id);
   }
 }

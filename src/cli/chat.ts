@@ -10,9 +10,13 @@ async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
   const engine = app.get(EngineService);
 
-  // Usage : npm run chat -- [fichier-parcours.json] [--client C111]
+  // Usage : npm run chat -- [fichier-parcours.json] [--client C111] [--historique]
   const { values, positionals } = parseArgs({
-    options: { client: { type: 'string', default: 'C001' } },
+    options: {
+      client: { type: 'string', default: 'C001' },
+      // Affiche en fin de conversation ce que renvoie GET /sessions/:id (historique et variables).
+      historique: { type: 'boolean', default: false },
+    },
     allowPositionals: true,
   });
 
@@ -31,6 +35,12 @@ async function main() {
     const text = await rl.question('Vous : ');
     const replies = await engine.handleMessage(res.session.id, text);
     replies.forEach((r) => console.log('Bot : ' + r));
+  }
+
+  if (values.historique) {
+    const { history, variables } = engine.getSessionView(res.session.id);
+    console.log('\n--- Session (telle que renvoyée par GET /sessions/:id) ---');
+    console.log(JSON.stringify({ variables, history }, null, 2));
   }
 
   rl.close();

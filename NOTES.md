@@ -54,6 +54,20 @@ Pour voir la réaction du bot : `npm run chat -- --client C111`, puis « j'ai pe
 
 **Manque** : seulement des `GET` ; pause fixe entre deux essais (pas de backoff) ; pas de délai global (jusqu'à ~7 s d'attente dans le pire cas) ; réessayer un futur `POST` demanderait une clé d'idempotence.
 
-## 4 et 5 (bonus)
+## 4. Masquage des données sensibles
 
-Non traités.
+Pour vérifier : `npm run chat -- --historique`, taper un message contenant un IBAN, une carte ou un téléphone ; la session est affichée en fin de conversation.
+
+- **Masqué dès l'écriture** dans l'historique : la donnée en clair n'y est jamais conservée.
+- **Les variables restent en clair** (le parcours peut en avoir besoin, ex. envoyer l'IBAN à une API), mais sont **masquées dans `GET /sessions/:id`**, qui les exposait aussi.
+- **Derniers chiffres conservés** (`**** **** **** 1111`, `FR76 **** … ***0 189`, `** ** ** ** 78`), comme le font les banques.
+- **Détection par regex.** Pour les cartes, toute suite de 13 à 19 chiffres est masquée, sans contrôle de Luhn : un numéro mal tapé doit être masqué aussi. Masquer à tort une longue référence coûte moins cher que laisser fuiter une carte.
+- Un service à liste de règles (`src/privacy/masking-rules.ts`) : masquer une nouvelle donnée = ajouter une règle.
+
+**Hypothèses** : téléphones au format français ; IBAN de tous pays.
+
+**Manque** : une donnée écrite en lettres ou coupée en plusieurs messages n'est pas détectée ; pas de vérification de la clé IBAN (un mot de 4 lettres collé à un IBAN espacé pourrait être masqué avec lui) ; le message brut est toujours envoyé au LLM pour détecter l'intention.
+
+## 5 (bonus)
+
+Non traité.

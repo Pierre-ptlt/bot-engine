@@ -12,7 +12,7 @@ Pour chaque tâche, même déroulé :
 
 - **Conditions de nouvel essai (tâche 3)** : l'agent recommandait une liste fixe dans le code ; j'ai préféré la rendre configurable dans le JSON, pour pouvoir l'adapter plus tard.
 - **Tests manuels** : l'agent proposait de choisir le client par variable d'environnement ; j'ai préféré des clients de test dans le simulateur, appelables directement en `curl`.
-- **NOTES.md** : la première version était beaucoup trop longue ; je l'ai fait réécrire à partir de mes propres notes.
+- **Masquage des cartes (tâche 4)** : l'agent recommandait de ne masquer que les numéros valides (contrôle de Luhn), pour éviter de masquer des références. En testant à la main, un numéro mal tapé restait en clair dans l'historique. J'ai fait retirer ce contrôle : un faux positif coûte moins cher qu'une fuite.
 
 ## Un exemple où il s'est trompé
 

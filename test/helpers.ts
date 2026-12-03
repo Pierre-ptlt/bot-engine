@@ -5,6 +5,7 @@ import { EngineService } from '../src/engine/engine.service';
 import { SessionStore } from '../src/engine/session.store';
 import { FlowLoader } from '../src/flow/flow.loader';
 import { Flow } from '../src/flow/flow.types';
+import { SensitiveDataMasker } from '../src/privacy/sensitive-data.masker';
 import { ConditionStep } from '../src/steps/handlers/condition.step';
 import { EndStep } from '../src/steps/handlers/end.step';
 import { MessageStep } from '../src/steps/handlers/message.step';
@@ -31,7 +32,7 @@ export function buildEngineWith(handlers: StepHandler[], ...flows: Flow[]) {
   const registry = new StepRegistry(handlers);
   const loader = new FlowLoader(registry);
   flows.forEach((f) => loader.register(f));
-  return new EngineService(loader, new SessionStore(), registry);
+  return new EngineService(loader, new SessionStore(), registry, new SensitiveDataMasker());
 }
 
 export function buildEngine(...flows: Flow[]) {

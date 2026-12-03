@@ -4,6 +4,7 @@ import { StepConfig } from '../flow/flow.types';
 import { StepContext, StepResult } from '../steps/step-handler';
 import { StepRegistry } from '../steps/step-registry';
 import { renderTemplate } from '../steps/template';
+import { SensitiveDataMasker } from '../privacy/sensitive-data.masker';
 import { TECHNICAL_ERROR_MESSAGE } from './messages';
 import { Session, SessionStore } from './session.store';
 
@@ -23,6 +24,7 @@ export class EngineService {
     private readonly flowLoader: FlowLoader,
     private readonly store: SessionStore,
     private readonly steps: StepRegistry,
+    private readonly masker: SensitiveDataMasker,
   ) {}
 
   async startSession(flowId: string, vars: any = {}) {
@@ -37,7 +39,8 @@ export class EngineService {
     if (!s.waitingForAnswer) {
       throw new BadRequestException('conversation terminee');
     }
-    s.history.push({ from: 'user', text: text });
+    // Historique masqué dès l'écriture : la donnée en clair n'y est jamais conservée.
+    s.history.push({ from: 'user', text: this.masker.maskText(text) });
     return this.run(s, text);
   }
 
@@ -76,8 +79,16 @@ export class EngineService {
       s.currentStep = result.kind === 'goto' ? result.next : null;
     }
 
-    out.forEach((o) => s.history.push({ from: 'bot', text: o }));
+    out.forEach((o) => s.history.push({ from: 'bot', text: this.masker.maskText(o) }));
     return out;
+  }
+
+  /**
+   * Vue de la session destinée à l'extérieur (API, outils) : les variables
+   * gardent leur valeur en clair pour le parcours, mais sont masquées ici.
+   */
+  getSessionView(sessionId: string): Session {
+    return this.masker.maskDeep(this.store.get(sessionId));
   }
 
   /** Délègue l'étape à son handler : `onAnswer` si elle attendait une réponse, sinon `execute`. */
