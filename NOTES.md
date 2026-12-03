@@ -4,7 +4,16 @@ Travail sur la branche `exercice` (`git diff main..exercice`).
 
 ## Tester à la main
 
-J'ai ajouté au simulateur des clients au comportement forcé, pour reproduire chaque cas sans dépendre du hasard : `curl -i localhost:4002/customers/C222/cards`.
+J'ai ajouté deux options au chat (le `--` est nécessaire pour que `npm` les transmette) :
+
+```bash
+npm run chat -- --client C111                 # choisir le client (C001 par défaut)
+npm run chat -- --historique                  # afficher la session (variables + historique) en fin de conversation
+npm run chat -- examples/boucle.json          # un autre parcours (existait déjà)
+npm run chat -- --client C222 --historique    # les options se combinent
+```
+
+J'ai aussi ajouté au simulateur des clients au comportement forcé, pour reproduire chaque cas sans dépendre du hasard : `curl -i localhost:4002/customers/C222/cards` interroge directement l'API banque, `npm run chat -- --client C222` montre la réaction du bot.
 
 | Client | Comportement |
 | --- | --- |
@@ -15,8 +24,6 @@ J'ai ajouté au simulateur des clients au comportement forcé, pour reproduire c
 | C444 | lent puis rapide, en alternance |
 | C555 | 200 sans aucune carte |
 | autre | 404 |
-
-Pour voir la réaction du bot : `npm run chat -- --client C111`, puis « j'ai perdu ma carte ».
 
 ## 1. Boucle infinie
 
@@ -68,6 +75,16 @@ Pour vérifier : `npm run chat -- --historique`, taper un message contenant un I
 
 **Manque** : une donnée écrite en lettres ou coupée en plusieurs messages n'est pas détectée ; pas de vérification de la clé IBAN (un mot de 4 lettres collé à un IBAN espacé pourrait être masqué avec lui) ; le message brut est toujours envoyé au LLM pour détecter l'intention.
 
-## 5 (bonus)
+## 5. Messages simultanés sur une même conversation
 
-Non traité.
+Avant : un second message arrivé pendant que le premier attendait le LLM était rejeté (« conversation terminée »), et deux traitements pouvaient modifier la même session en parallèle.
+
+- **Une file d'attente par conversation** (`src/engine/session.queue.ts`) : chaque message attend la fin du précédent de la même conversation ; les autres conversations avancent en parallèle.
+- Faite maison (une chaîne de promesses, ~20 lignes) plutôt qu'une bibliothèque, pour un besoin simple.
+- Placée dans le moteur (`handleMessage`) : l'API HTTP et le chat sont protégés tous les deux.
+- Une erreur sur un message ne bloque pas les suivants ; la file d'une conversation est libérée quand elle est vide.
+- Test écrit d'abord et vu en échec sur l'ancien code (`test/concurrency.spec.ts`).
+
+**Hypothèses** : « l'ordre » est l'ordre d'arrivée au serveur (si le réseau inverse deux requêtes, il faudrait un numéro de séquence envoyé par le client) ; un seul serveur.
+
+**Manque** : avec plusieurs instances, il faudrait un verrou partagé (ex. Redis) ; un message lent (appel banque, jusqu'à ~7 s) fait attendre les suivants de la même conversation.

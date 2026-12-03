@@ -6,6 +6,7 @@ import { StepRegistry } from '../steps/step-registry';
 import { renderTemplate } from '../steps/template';
 import { SensitiveDataMasker } from '../privacy/sensitive-data.masker';
 import { TECHNICAL_ERROR_MESSAGE } from './messages';
+import { SessionQueue } from './session.queue';
 import { Session, SessionStore } from './session.store';
 
 // Garde-fou : nombre maximum d'étapes enchaînées en un seul tour (entre deux
@@ -25,6 +26,7 @@ export class EngineService {
     private readonly store: SessionStore,
     private readonly steps: StepRegistry,
     private readonly masker: SensitiveDataMasker,
+    private readonly queue: SessionQueue,
   ) {}
 
   async startSession(flowId: string, vars: any = {}) {
@@ -34,7 +36,16 @@ export class EngineService {
     return { session: s, replies: replies };
   }
 
-  async handleMessage(sessionId: string, text: string) {
+  /**
+   * Traite un message utilisateur. Les messages d'une même conversation passent
+   * un par un, dans l'ordre d'arrivée (SessionQueue) ; les autres conversations
+   * ne sont pas bloquées.
+   */
+  handleMessage(sessionId: string, text: string): Promise<string[]> {
+    return this.queue.run(sessionId, () => this.processMessage(sessionId, text));
+  }
+
+  private async processMessage(sessionId: string, text: string): Promise<string[]> {
     const s = this.store.get(sessionId);
     if (!s.waitingForAnswer) {
       throw new BadRequestException('conversation terminee');

@@ -2,6 +2,7 @@ import { join } from 'path';
 import { HttpClient } from '../src/clients/http.client';
 import { LlmClient } from '../src/clients/llm.client';
 import { EngineService } from '../src/engine/engine.service';
+import { SessionQueue } from '../src/engine/session.queue';
 import { SessionStore } from '../src/engine/session.store';
 import { FlowLoader } from '../src/flow/flow.loader';
 import { Flow } from '../src/flow/flow.types';
@@ -32,7 +33,7 @@ export function buildEngineWith(handlers: StepHandler[], ...flows: Flow[]) {
   const registry = new StepRegistry(handlers);
   const loader = new FlowLoader(registry);
   flows.forEach((f) => loader.register(f));
-  return new EngineService(loader, new SessionStore(), registry, new SensitiveDataMasker());
+  return new EngineService(loader, new SessionStore(), registry, new SensitiveDataMasker(), new SessionQueue());
 }
 
 export function buildEngine(...flows: Flow[]) {
