@@ -22,7 +22,7 @@
     "numero-inconnu": {
       "type": "message",
       "text": "Numéro inconnu, merci de réessayer.",
-      "next": "numero-connu"
+      "next": "numero"
     },
     "bienvenue": {
       "type": "end",
