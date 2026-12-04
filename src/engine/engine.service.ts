@@ -67,22 +67,27 @@ export class EngineService {
 
     while (s.currentStep != null) {
       if (++stepsThisTurn > MAX_STEPS_PER_TURN) {
-        console.error(
-          `[engine] boucle détectée : ${MAX_STEPS_PER_TURN} étapes sans attendre l'utilisateur ` +
-            `(session ${s.id}, parcours ${s.flowId}, étape ${s.currentStep})`,
-        );
+        this.abort(s, `boucle détectée : ${MAX_STEPS_PER_TURN} étapes sans attendre l'utilisateur`);
         // Les messages produits pendant ce tour sont le symptôme de la boucle
         // (le même texte répété) : on ne les envoie pas à l'utilisateur.
         out = [TECHNICAL_ERROR_MESSAGE];
-        s.currentStep = null;
-        s.waitingForAnswer = false;
         break;
       }
 
-      const step = flow.steps[s.currentStep];
-      if (!step) throw new Error('step not found: ' + s.currentStep);
-      if (process.env.DEBUG) console.log('[engine]', s.id, s.currentStep, step.type);
-      const result = await this.executeStep(s, step, ctx, answer);
+      let result: StepResult;
+      try {
+        const step = flow.steps[s.currentStep];
+        if (!step) throw new Error('étape introuvable');
+        if (process.env.DEBUG) console.log('[engine]', s.id, s.currentStep, step.type);
+        result = await this.executeStep(s, step, ctx, answer);
+      } catch (e) {
+        // Panne d'une étape (LLM injoignable, étape introuvable…) : on termine
+        // proprement plutôt que de laisser la session dans un état incohérent.
+        this.abort(s, `erreur : ${(e as Error).message}`);
+        out.push(TECHNICAL_ERROR_MESSAGE);
+        break;
+      }
+
       if (result.kind === 'wait') {
         s.waitingForAnswer = true;
         break;
@@ -100,6 +105,13 @@ export class EngineService {
    */
   getSessionView(sessionId: string): Session {
     return this.masker.maskDeep(this.store.get(sessionId));
+  }
+
+  /** Journalise la raison et termine la conversation. */
+  private abort(s: Session, reason: string): void {
+    console.error(`[engine] ${reason} (session ${s.id}, parcours ${s.flowId}, étape ${s.currentStep})`);
+    s.currentStep = null;
+    s.waitingForAnswer = false;
   }
 
   /** Délègue l'étape à son handler : `onAnswer` si elle attendait une réponse, sinon `execute`. */

@@ -88,3 +88,12 @@ Avant : un second message arrivé pendant que le premier attendait le LLM était
 **Hypothèses** : « l'ordre » est l'ordre d'arrivée au serveur (si le réseau inverse deux requêtes, il faudrait un numéro de séquence envoyé par le client) ; un seul serveur.
 
 **Manque** : avec plusieurs instances, il faudrait un verrou partagé (ex. Redis) ; un message lent (appel banque, jusqu'à ~7 s) fait attendre les suivants de la même conversation.
+
+## Revue finale
+
+Corrigé après une relecture d'ensemble :
+- **Panne d'une étape** (ex. LLM injoignable) : le moteur termine la conversation sur le message d'erreur technique au lieu de renvoyer une erreur 500 et de laisser la session bloquée. Le LLM a maintenant un délai maximum (5 s) : sans lui, un LLM muet bloquait la conversation et sa file de messages.
+- **Message sans texte** : erreur 400 au lieu d'une 500.
+- **Faux positif IBAN** : « RN12 vers Paris » était masqué ; chaque groupe d'un IBAN doit maintenant contenir un chiffre.
+
+**Manque** : les logs d'échec du webservice contiennent l'URL complète, donc une variable sensible placée dans l'URL y apparaîtrait en clair ; les sessions ne sont jamais purgées de la mémoire (comme à l'origine).
