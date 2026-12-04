@@ -25,12 +25,18 @@ function maskChars(value: string, masked: RegExp, keepStart: number, keepEnd: nu
     .join('');
 }
 
+/** Code pays (2 lettres) + clé de contrôle (2 chiffres). */
+const IBAN_PREFIX = String.raw`[A-Z]{2}\d{2}`;
+/** Caractère d'un groupe d'IBAN ; le lookahead impose un chiffre parmi les 4 prochains caractères. */
+const IBAN_GROUP = String.raw`(?=[A-Z]{0,3}\d)[A-Z0-9]`;
+
 export const MASKING_RULES: MaskingRule[] = [
   {
     // IBAN, tous pays : 2 lettres, 2 chiffres de contrôle, puis des groupes de 4 (espaces facultatifs).
-    // On garde le code pays, la clé et les 4 derniers caractères : FR76 **** … ***0 189
+    // Chaque groupe doit contenir au moins un chiffre (lookahead), sinon « RN12 vers Paris »
+    // serait pris pour un IBAN. On garde le code pays, la clé et les 4 derniers caractères : FR76 **** … ***0 189
     name: 'iban',
-    pattern: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/gi,
+    pattern: new RegExp(String.raw`\b${IBAN_PREFIX}(?: ?${IBAN_GROUP}{4}){2,7}(?: ?${IBAN_GROUP}{1,4})?\b`, 'gi'),
     mask: (match) => maskChars(match, /[A-Z0-9]/i, 4, 4),
   },
   {

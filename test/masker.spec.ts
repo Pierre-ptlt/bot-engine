@@ -55,6 +55,8 @@ describe('SensitiveDataMasker', () => {
     'virement de 1500 euros le 12/03/2026',
     'Votre carte Visa se terminant par 4417 est bloquée.',
     'code postal 75008',
+    'prenez la RN12 vers Paris demain',
+    'ref AB12 CDEF GHIJ',
   ])('laisse intact un texte sans donnée sensible : %s', (text) => {
     expect(mask(text)).toBe(text);
   });
